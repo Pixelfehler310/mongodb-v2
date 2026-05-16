@@ -1,0 +1,319 @@
+{
+  "_comment": "This is a reference manifest. See package.json for pnpm run commands.",
+  "name": "mongodb-vs-postgresql-benchmark",
+  "description": "Wissenschaftliche Benchmark-Suite: MongoDB Sharded Cluster vs. PostgreSQL Single Node",
+  "version": "1.0.0",
+  "infrastructure": {
+    "description": "Docker Compose Stacks für die drei Topologien",
+    "compose_dir": "infra/compose",
+    "stacks": {
+      "postgres": {
+        "name": "postgres-single",
+        "file": "docker-compose.data-plane.postgres.yml",
+        "container": "benchmark_postgres",
+        "port": 5432,
+        "start": "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml up -d",
+        "stop": "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml down -v",
+        "logs": "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml logs -f",
+        "status": "docker ps --filter 'name=benchmark_postgres'"
+      },
+      "mongo-single": {
+        "name": "mongo-single",
+        "file": "docker-compose.data-plane.mongo-single.yml",
+        "container": "benchmark_mongo_single",
+        "port": 27017,
+        "start": "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml up -d",
+        "stop": "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml down -v",
+        "logs": "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml logs -f",
+        "status": "docker ps --filter 'name=benchmark_mongo_single'"
+      },
+      "mongo-cluster": {
+        "name": "mongo-cluster",
+        "file": "docker-compose.data-plane.mongo-cluster.yml",
+        "containers": [
+          "benchmark_configsvr",
+          "benchmark_shard1",
+          "benchmark_shard2",
+          "benchmark_shard3",
+          "mongos"
+        ],
+        "mongos_port": 27020,
+        "shard_ports": [
+          27021,
+          27022,
+          27023
+        ],
+        "start": "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml up -d",
+        "stop": "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml down -v",
+        "logs": "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml logs -f",
+        "status": "docker ps --filter 'label=com.docker.compose.project=mongodb-v2'",
+        "bootstrap": "docker exec -it mongos mongosh --eval \"load('/scripts/bootstrap-cluster.js')\""
+      }
+    },
+    "setup_sequence": [
+      "Start PostgreSQL Single Node",
+      "Start MongoDB Single Node",
+      "Start MongoDB Cluster (Config Server + 3 Shards + mongos)",
+      "Bootstrap MongoDB Cluster (initialize replica sets, add shards, enable sharding)"
+    ],
+    "quick_start": {
+      "description": "Starte alle drei Stacks nacheinander",
+      "steps": [
+        "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml up -d",
+        "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml up -d",
+        "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml up -d",
+        "sleep 5",
+        "docker exec -it mongos mongosh --eval \"load('/scripts/bootstrap-cluster.js')\""
+      ]
+    }
+  },
+  "configuration": {
+    "env_file": ".env",
+    "env_template": ".env.example",
+    "required_variables": [
+      "POSTGRES_HOST",
+      "POSTGRES_PORT",
+      "POSTGRES_DB",
+      "POSTGRES_USER",
+      "POSTGRES_PASSWORD",
+      "MONGO_SINGLE_URI",
+      "MONGO_SINGLE_DB",
+      "MONGO_CLUSTER_URI",
+      "MONGO_CLUSTER_DB"
+    ],
+    "optional_variables": [
+      "MONGO_ATLAS_URI",
+      "MONGO_ATLAS_DB",
+      "LOG_LEVEL",
+      "EXPORT_DIR"
+    ]
+  },
+  "python_environment": {
+    "python_version": "3.11+",
+    "requirements_file": "requirements.txt",
+    "setup": [
+      "python -m pip install --upgrade pip",
+      "python -m pip install -r requirements.txt"
+    ]
+  },
+  "benchmarks": {
+    "description": "Testfall-Spezifikationen und Run-Commands",
+    "base_command": "python -m benchmark.runner",
+    "tests": {
+      "T1": {
+        "name": "Single-Node Baseline",
+        "description": "PostgreSQL Single vs. MongoDB Single, sequenziell. Baseline-Charakterisierung.",
+        "hypothesis": "Bei einfachen Zugriffsmustern dominiert Datenmodell-Overhead. Mongo Insert schneller, Postgres Aggregation schneller.",
+        "duration_sec": 60,
+        "run_all_dbs": "python -m benchmark.runner --test T1 --db all --export",
+        "run_postgres_only": "python -m benchmark.runner --test T1 --db postgres-single --export",
+        "run_mongo_single": "python -m benchmark.runner --test T1 --db mongo-single --export",
+        "workloads": {
+          "insert": 1000,
+          "point_read": 500,
+          "filter_read": 500,
+          "aggregation": 100
+        }
+      },
+      "T3": {
+        "name": "Sharding-Effizienz unter Hochlast",
+        "description": "PostgreSQL Single vs. MongoDB Cluster, parallel (50 Workers). Stress-Test.",
+        "hypothesis": "Postgres-CPU limitiert Durchsatz; Mongo-Cluster skaliert horizontal über Shards.",
+        "duration_sec": 120,
+        "run_all_dbs": "python -m benchmark.runner --test T3 --db all --export",
+        "run_postgres_only": "python -m benchmark.runner --test T3 --db postgres-single --export",
+        "run_mongo_cluster": "python -m benchmark.runner --test T3 --db mongo-cluster --export",
+        "concurrency": 50,
+        "workloads": {
+          "insert": 10000,
+          "filter_read": 5000
+        }
+      },
+      "T4": {
+        "name": "Noisy Neighbor / Mixed-Load-Isolation",
+        "description": "Simultaner Background-Write-Load (EU-WEST) vs. Foreground-Reads (US-EAST). Latenz-Isolation.",
+        "hypothesis": "Mongo-Cluster begrenzt Störlast auf einzelne Shards; Postgres verliert Isolation.",
+        "duration_sec": 30,
+        "run_all_dbs": "python -m benchmark.runner --test T4 --db all --export",
+        "run_postgres_only": "python -m benchmark.runner --test T4 --db postgres-single --export",
+        "run_mongo_cluster": "python -m benchmark.runner --test T4 --db mongo-cluster --export",
+        "background_writes_per_sec": 200,
+        "foreground_interval_sec": 0.5
+      },
+      "T5": {
+        "name": "Resilienz bei Knotenausfall",
+        "description": "Kontinuierlicher Mixed Traffic; nach 10s wird ein Container gestoppt. Fehlerrate-Analyse.",
+        "hypothesis": "Postgres verliert Dienst vollständig; Mongo-Cluster verliert nur Shard-Bereich.",
+        "duration_sec": 40,
+        "kill_after_sec": 10,
+        "run_all_dbs": "python -m benchmark.runner --test T5 --db all --export",
+        "run_postgres_only": "python -m benchmark.runner --test T5 --db postgres-single --export",
+        "run_mongo_cluster": "python -m benchmark.runner --test T5 --db mongo-cluster --export",
+        "note": "T5 führt 'docker stop' aus. Stellt sicher, dass Container nicht 'restart: always' hat."
+      }
+    },
+    "batch_runs": {
+      "full_suite": {
+        "description": "Alle vier Tests mit allen Topologien, Ergebnisse exportiert",
+        "command": "python -m benchmark.runner --test ALL --db all --export"
+      },
+      "baseline_only": {
+        "description": "Nur T1 Baseline für schnelle Verifikation",
+        "command": "python -m benchmark.runner --test T1 --export"
+      },
+      "postgres_only": {
+        "description": "Alle Tests nur gegen PostgreSQL Single",
+        "command": "python -m benchmark.runner --test ALL --db postgres-single --export"
+      },
+      "mongo_single_only": {
+        "description": "Alle Tests nur gegen MongoDB Single",
+        "command": "python -m benchmark.runner --test ALL --db mongo-single --export"
+      },
+      "mongo_cluster_only": {
+        "description": "Nur Hochlast-Tests (T3, T4, T5) gegen MongoDB Cluster",
+        "commands": [
+          "python -m benchmark.runner --test T3 --db mongo-cluster --export",
+          "python -m benchmark.runner --test T4 --db mongo-cluster --export",
+          "python -m benchmark.runner --test T5 --db mongo-cluster --export"
+        ]
+      }
+    }
+  },
+  "demo_scripts": {
+    "description": "Präsentations-Demo-Skripte (kein OOP, kommentiert)",
+    "demo_atlas": {
+      "file": "demo/demo_atlas.py",
+      "description": "MongoDB Atlas-Connect, Insert mit nested dict + array, Find auf Array. Max 35 Zeilen.",
+      "prerequisites": "MONGO_ATLAS_URI in .env gesetzt (Cluster mit Schema-less Zugriff)",
+      "run": "python demo/demo_atlas.py"
+    },
+    "demo_sharding": {
+      "file": "demo/demo_sharding.py",
+      "description": "Sharding-Konfiguration: enableSharding, shardCollection, listShards. Max 50 Zeilen.",
+      "prerequisites": "Lokale MongoDB (Single oder mongos) erreichbar",
+      "run": "python demo/demo_sharding.py"
+    }
+  },
+  "results": {
+    "export_dir": "exports/",
+    "format": "JSON (Timestamp, Test-ID, Metrics pro DB/Workload)",
+    "filename_pattern": "{test_id}_{test_name}_{timestamp}.json",
+    "example_filename": "T1_single-node-baseline_20260516_194700.json",
+    "fields": [
+      "test_id",
+      "test_name",
+      "timestamp",
+      "notes (wissenschaftliche Beobachtungen)",
+      "results[] (array: db_type, workload, total_operations, successful_operations, throughput_ops_per_sec, p50/p95/p99_latency_ms, max_latency_ms, duration_total_sec)"
+    ]
+  },
+  "workflows": {
+    "complete_benchmarking_session": {
+      "description": "Vollständiger Workflow von Setup bis Ergebnisse",
+      "steps": [
+        {
+          "step": 1,
+          "title": "Setup Python-Umgebung",
+          "commands": [
+            "python -m pip install --upgrade pip",
+            "python -m pip install -r requirements.txt"
+          ]
+        },
+        {
+          "step": 2,
+          "title": "Konfiguration vorbereiten",
+          "commands": [
+            "copy .env.example .env",
+            "notepad .env (anpassen falls nötig)"
+          ]
+        },
+        {
+          "step": 3,
+          "title": "Infrastruktur starten",
+          "commands": [
+            "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml up -d",
+            "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml up -d",
+            "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml up -d",
+            "sleep 5",
+            "docker exec -it mongos mongosh --eval \"load('/scripts/bootstrap-cluster.js')\""
+          ]
+        },
+        {
+          "step": 4,
+          "title": "Verbindungen verifizieren",
+          "commands": [
+            "psql -h localhost -U benchmark -d benchmark_db -c 'SELECT version();'",
+            "mongosh --port 27017 --eval 'db.version()'",
+            "mongosh --port 27020 --eval 'db.version()'"
+          ]
+        },
+        {
+          "step": 5,
+          "title": "Benchmarks ausführen",
+          "command_alternatives": [
+            "python -m benchmark.runner --test T1 --export (schnell, ~60s)",
+            "python -m benchmark.runner --test T3 --export (mittellang, ~120s)",
+            "python -m benchmark.runner --test T4 --export (mittellang, ~30s)",
+            "python -m benchmark.runner --test T5 --export (längeer, ~40s + Docker Stop)",
+            "python -m benchmark.runner --test ALL --db all --export (Komplette Suite)"
+          ]
+        },
+        {
+          "step": 6,
+          "title": "Ergebnisse auswerten",
+          "command": "ls -la exports/ (JSON-Dateien ansehen)"
+        },
+        {
+          "step": 7,
+          "title": "Aufräumen",
+          "commands": [
+            "docker compose -f infra/compose/docker-compose.data-plane.mongo-cluster.yml down -v",
+            "docker compose -f infra/compose/docker-compose.data-plane.mongo-single.yml down -v",
+            "docker compose -f infra/compose/docker-compose.data-plane.postgres.yml down -v"
+          ]
+        }
+      ]
+    },
+    "presentation_demo": {
+      "description": "Kurze Demo für die Präsentation (ca. 10-15 Minuten)",
+      "steps": [
+        {
+          "step": 1,
+          "title": "PyMongo Grundlagen",
+          "command": "python demo/demo_atlas.py",
+          "duration_sec": 2,
+          "notes": "Zeigt Connect, Insert (nested+array), Find. Kontrast zu SQL via Kommentare."
+        },
+        {
+          "step": 2,
+          "title": "Sharding-Konfiguration",
+          "command": "python demo/demo_sharding.py",
+          "duration_sec": 3,
+          "notes": "enableSharding, shardCollection, listShards."
+        },
+        {
+          "step": 3,
+          "title": "T1 Baseline (Live oder Pre-Recorded)",
+          "command": "python -m benchmark.runner --test T1 --export",
+          "duration_sec": 60,
+          "notes": "Zeigt Rich-Tabellen, Vergleich Postgres vs. Mongo-Single, Fazit."
+        },
+        {
+          "step": 4,
+          "title": "T4 Noisy Neighbor (Pre-Recorded Export zeigen)",
+          "command": "cat exports/T4_*.json | python -m json.tool",
+          "duration_sec": 3,
+          "notes": "Beeindruckendster Test: Latenz-Isolation bei Störlast. Zeige Zeitreihe der p95-Latenz."
+        }
+      ]
+    }
+  },
+  "notes": {
+    "docker_resource_limits": "Postgres + Mongo-Single je 1 CPU, 1 GB RAM (per Spec Abschnitt 2.1)",
+    "shard_key": "region (hashed) — verteilt Events gleichmäßig über 3 Shards",
+    "data_generator_seed": 42,
+    "reproducibility": "Gleiche Eingabeparameter → gleiche Testdaten → vergleichbare Ergebnisse (Seed=42)",
+    "T5_resilience_warning": "T5 führt 'docker stop' aus. Für lokale Entwicklung: T5 mit dry_run=True starten (verhindert Container-Stop).",
+    "export_format": "JSON, maschinenlesbar, als Grundlage für Excel/Tableau/weitere Analyse"
+  }
+}

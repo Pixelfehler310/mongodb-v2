@@ -1,0 +1,56 @@
+services:
+  configsvr:
+    image: mongo:7
+    container_name: benchmark_configsvr
+    command: ["mongod", "--configsvr", "--replSet", "cfgrs", "--port", "27019", "--bind_ip_all"]
+    ports:
+      - "27019:27019"
+    volumes:
+      - cfg_data:/data/db
+
+  shard1:
+    image: mongo:7
+    container_name: benchmark_shard1
+    command: ["mongod", "--shardsvr", "--replSet", "shard1rs", "--port", "27018", "--bind_ip_all"]
+    ports:
+      - "27021:27018"
+    volumes:
+      - shard1_data:/data/db
+
+  shard2:
+    image: mongo:7
+    container_name: benchmark_shard2
+    command: ["mongod", "--shardsvr", "--replSet", "shard2rs", "--port", "27018", "--bind_ip_all"]
+    ports:
+      - "27022:27018"
+    volumes:
+      - shard2_data:/data/db
+
+  shard3:
+    image: mongo:7
+    container_name: benchmark_shard3
+    command: ["mongod", "--shardsvr", "--replSet", "shard3rs", "--port", "27018", "--bind_ip_all"]
+    ports:
+      - "27023:27018"
+    volumes:
+      - shard3_data:/data/db
+
+  mongos:
+    image: mongo:7
+    container_name: mongos
+    depends_on:
+      - configsvr
+      - shard1
+      - shard2
+      - shard3
+    command: ["mongos", "--configdb", "cfgrs/configsvr:27019", "--port", "27020", "--bind_ip_all"]
+    ports:
+      - "27020:27020"
+    volumes:
+      - ../scripts:/scripts:ro
+
+volumes:
+  cfg_data:
+  shard1_data:
+  shard2_data:
+  shard3_data:

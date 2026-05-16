@@ -1,0 +1,17 @@
+services:
+  mongo-single:
+    image: mongo:7
+    container_name: benchmark_mongo_single
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+    volumes:
+      - mongo_single_data:/data/db
+
+volumes:
+  mongo_single_data:

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: benchmark_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: benchmark_db
+      POSTGRES_USER: benchmark
+      POSTGRES_PASSWORD: benchmark
+    ports:
+      - "5432:5432"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
