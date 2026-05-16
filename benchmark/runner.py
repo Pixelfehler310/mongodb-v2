@@ -102,6 +102,14 @@ def _conclusion(result: TestResult) -> None:
     by_workload: dict[str, dict[str, object]] = {}
     for r in result.db_results:
         by_workload.setdefault(r.workload.value, {})[r.db_type.value] = r
+
+    if result.test_id == "T1":
+        _conclusion_t1(by_workload)
+        return
+    if result.test_id == "T4":
+        _conclusion_t4(by_workload)
+        return
+
     lines = []
     for wl, dbs in by_workload.items():
         if len(dbs) < 2:
@@ -118,6 +126,128 @@ def _conclusion(result: TestResult) -> None:
         lat_diff = abs(a.p95_latency_ms - b.p95_latency_ms)
         more_stable = a_name if a.p95_latency_ms < b.p95_latency_ms else b_name
         lines.append(f"[{wl}] {more_stable} hatte {lat_diff:.2f}ms niedrigere p95-Latenz.")
+    if lines:
+        console.print(Panel("\n".join(lines), title="Fazit", border_style="green"))
+
+
+def _conclusion_t1(by_workload: dict[str, dict[str, object]]) -> None:
+    workload_labels = {
+        "insert": "Insert-Basislast",
+        "point_read": "Point Reads",
+        "filter_read": "einfache Filter-Reads",
+        "aggregation": "Aggregation",
+    }
+    workload_order = ["insert", "point_read", "filter_read", "aggregation"]
+    lines = []
+    winners: dict[str, str] = {}
+
+    for wl in workload_order:
+        dbs = by_workload.get(wl)
+        if not dbs or len(dbs) < 2:
+            continue
+
+        pg = dbs.get("postgres-single")
+        mongo = dbs.get("mongo-single")
+        if pg is None or mongo is None:
+            continue
+
+        faster_name, faster_result, slower_result = (
+            ("postgres-single", pg, mongo)
+            if pg.throughput_ops_per_sec >= mongo.throughput_ops_per_sec
+            else ("mongo-single", mongo, pg)
+        )
+        winners[wl] = faster_name
+
+        slower_thr = slower_result.throughput_ops_per_sec
+        faster_thr = faster_result.throughput_ops_per_sec
+        throughput_pct = (faster_thr / slower_thr - 1) * 100 if slower_thr > 0 else 0.0
+
+        lower_p95_name, lower_p95_ms = (
+            ("postgres-single", mongo.p95_latency_ms - pg.p95_latency_ms)
+            if pg.p95_latency_ms <= mongo.p95_latency_ms
+            else ("mongo-single", pg.p95_latency_ms - mongo.p95_latency_ms)
+        )
+
+        label = workload_labels[wl]
+        lines.append(
+            f"[{wl}] {label}: {faster_name} war {throughput_pct:.1f}% schneller bei Throughput; "
+            f"{lower_p95_name} hatte {lower_p95_ms:.2f}ms niedrigere p95-Latenz."
+        )
+
+    interpretation = []
+    if winners.get("insert") == "mongo-single":
+        interpretation.append("MongoDB bestaetigt die Insert-Hypothese der Baseline.")
+    elif winners.get("insert") == "postgres-single":
+        interpretation.append("Bei Inserts widerspricht das Ergebnis der erwarteten MongoDB-Staerke.")
+
+    if winners.get("aggregation") == "postgres-single":
+        interpretation.append("Postgres bestaetigt die Aggregations-Hypothese.")
+    elif winners.get("aggregation") == "mongo-single":
+        interpretation.append("Bei Aggregationen widerspricht das Ergebnis der erwarteten Postgres-Staerke.")
+
+    if winners.get("point_read"):
+        interpretation.append(
+            f"Bei Point Reads liegt in diesem Lauf {winners['point_read']} vorne; "
+            "das sollte als Einzelbeobachtung interpretiert werden, nicht als Architekturbeweis."
+        )
+
+    if winners.get("filter_read"):
+        interpretation.append(
+            f"Bei einfachen Filter-Reads liegt in diesem Lauf {winners['filter_read']} vorne."
+        )
+
+    panel_lines = interpretation + lines
+    if panel_lines:
+        console.print(Panel("\n".join(panel_lines), title="Fazit", border_style="green"))
+
+
+def _conclusion_t4(by_workload: dict[str, dict[str, object]]) -> None:
+    lines = []
+    foreground = by_workload.get("filter_read", {})
+    background = by_workload.get("insert", {})
+
+    pg_fg = foreground.get("postgres-single")
+    mongo_fg = foreground.get("mongo-cluster")
+    if pg_fg is not None and mongo_fg is not None:
+        faster_fg, slower_fg = (
+            (mongo_fg, pg_fg)
+            if mongo_fg.p95_latency_ms <= pg_fg.p95_latency_ms
+            else (pg_fg, mongo_fg)
+        )
+        faster_fg_name = faster_fg.db_type.value
+        p95_diff_ms = slower_fg.p95_latency_ms - faster_fg.p95_latency_ms
+        p95_pct = (p95_diff_ms / slower_fg.p95_latency_ms) * 100 if slower_fg.p95_latency_ms > 0 else 0.0
+        lines.append(
+            f"T4 bewertet primaer die Foreground-Isolation unter paralleler Hintergrundlast. "
+            f"Hier war {faster_fg_name} klar stabiler: p95 {faster_fg.p95_latency_ms:.2f}ms statt {slower_fg.p95_latency_ms:.2f}ms "
+            f"({p95_diff_ms:.2f}ms bzw. {p95_pct:.1f}% niedriger)."
+        )
+
+        if faster_fg_name == "mongo-cluster":
+            lines.append(
+                "Das stuetzt die T4-Hypothese: Der Foreground-Read auf US-EAST blieb vom Write-Stoerer auf EU-WEST weitgehend entkoppelt."
+            )
+        else:
+            lines.append(
+                "Das widerspricht der T4-Hypothese: In diesem Lauf blieb der Foreground auf Postgres stabiler als im Cluster."
+            )
+
+    pg_bg = background.get("postgres-single")
+    mongo_bg = background.get("mongo-cluster")
+    if pg_bg is not None and mongo_bg is not None:
+        faster_bg, slower_bg = (
+            (pg_bg, mongo_bg)
+            if pg_bg.throughput_ops_per_sec >= mongo_bg.throughput_ops_per_sec
+            else (mongo_bg, pg_bg)
+        )
+        throughput_pct = ((faster_bg.throughput_ops_per_sec / slower_bg.throughput_ops_per_sec) - 1) * 100 if slower_bg.throughput_ops_per_sec > 0 else 0.0
+        lines.append(
+            f"Der Background-Write-Durchsatz ist hier nur Sekundaerbefund: {faster_bg.db_type.value} lag bei Inserts um {throughput_pct:.1f}% vorne."
+        )
+        lines.append(
+            "Fuer T4 ist entscheidend, ob die Foreground-Reads unter Stoerlast stabil bleiben, nicht welche DB den Stoerer selbst schneller verarbeitet."
+        )
+
     if lines:
         console.print(Panel("\n".join(lines), title="Fazit", border_style="green"))
 

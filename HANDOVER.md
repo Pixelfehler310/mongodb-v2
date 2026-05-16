@@ -105,7 +105,7 @@ Wir modellieren Messereignisse von verteilten Sensoren. Diese Domäne ist bewuss
 }
 ```
 
-**Shard Key:** `{ "region": "hashed" }` — Hashed Sharding auf `region` verteilt Events gleichmäßig über alle 3 Shards.
+**Shard Key:** `{ "region": 1 }` — Range-/Zone-basiertes Sharding auf `region` sorgt für eine feste Zuordnung der Benchmark-Regionen zu Shards (`EU-WEST -> shard1`, `US-EAST -> shard2`, `APAC/US-WEST -> shard3`).
 
 ### 3.3 PostgreSQL-Schema (3 Tabellen, normalisiert)
 

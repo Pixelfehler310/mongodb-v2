@@ -32,7 +32,7 @@ class MongoAdapter(IDatabaseAdapter):
         self._collection = db["events"]
 
     def setup_schema(self) -> None:
-        self._collection.create_index([("event_id", ASCENDING)], unique=True, background=True)
+        self._collection.create_index([("event_id", ASCENDING)], background=True)
         self._collection.create_index(
             [("region", ASCENDING), ("timestamp", ASCENDING)], background=True
         )
@@ -70,7 +70,7 @@ class MongoAdapter(IDatabaseAdapter):
     def filter_read(self, region: str, limit: int = 100) -> OperationResult:
         start = time.perf_counter()
         try:
-            list(self._collection.find({"region": region}).limit(limit))
+            list(self._collection.find({"region": region}).sort("timestamp", -1).limit(limit))
             latency_ms = (time.perf_counter() - start) * 1000
             return OperationResult(success=True, latency_ms=latency_ms)
         except PyMongoError as e:

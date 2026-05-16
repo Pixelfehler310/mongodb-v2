@@ -26,6 +26,10 @@ docker exec -it benchmark_shard3    mongosh --port 27018 --eval 'rs.initiate({_i
 docker exec -it mongos mongosh --eval "load('/scripts/bootstrap-cluster.js')"
 ```
 
+Hinweis: Der Bootstrapper richtet fuer T4/T5 jetzt ein deterministisches Region-Sharding ein.
+`EU-WEST` landet auf `shard1`, `US-EAST` auf `shard2`, `APAC` und `US-WEST` auf `shard3`.
+Falls das Cluster vorher mit einem gehashten Shard-Key initialisiert wurde, die Cluster-Volumes erst mit `down -v` neu anlegen.
+
 ## Stop
 
 ```bash

@@ -10,9 +10,10 @@ from benchmark.tests.base_test import BaseTestCase
 from benchmark.data_generator import DataGenerator
 from benchmark.models import TestResult, WorkloadType
 
-DURATION_SEC = 30
-BACKGROUND_WRITES_PER_SEC = 200
-FOREGROUND_INTERVAL_SEC = 0.5
+DURATION_SEC = 90
+BACKGROUND_WRITES_PER_SEC = 800
+FOREGROUND_INTERVAL_SEC = 0.1
+FOREGROUND_LIMIT = 100
 BUCKET_SEC = 5
 BACKGROUND_REGION = "EU-WEST"
 FOREGROUND_REGION = "US-EAST"
@@ -76,7 +77,7 @@ class T4NoisyNeighbor(BaseTestCase):
             def foreground_loop():
                 while not stop_flag.is_set():
                     t_ms = time.perf_counter() * 1000
-                    res = adapter.filter_read(FOREGROUND_REGION, limit=10)
+                    res = adapter.filter_read(FOREGROUND_REGION, limit=FOREGROUND_LIMIT)
                     res.region = FOREGROUND_REGION
                     res.timestamp_ms = t_ms
                     foreground_results.append(res)
@@ -85,7 +86,7 @@ class T4NoisyNeighbor(BaseTestCase):
             try:
                 adapter.connect()
                 adapter.setup_schema()
-                adapter.seed_data(num_sensors=100, num_events=10_000)
+                adapter.seed_data(num_sensors=200, num_events=100_000)
 
                 t0 = time.perf_counter()
                 t_bg = threading.Thread(target=background_loop, daemon=True)

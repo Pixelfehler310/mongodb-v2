@@ -11,15 +11,15 @@ Dieses Projekt nutzt du, wenn du MongoDB und PostgreSQL unter kontrollierten Bed
 
 ## Typische Use Cases
 
-| Ziel | Empfohlener Einstieg |
-|---|---|
-| Ich will schnell pruefen, ob das Setup funktioniert | `python -m benchmark.runner --test T1 --export` |
-| Ich will den Grundvergleich zwischen PostgreSQL und MongoDB zeigen | `pnpm run test:t1` |
-| Ich will horizontale Skalierung mit MongoDB demonstrieren | `pnpm run test:t3` |
-| Ich will Mixed Load oder Noisy Neighbor erklaeren | `pnpm run test:t4` |
-| Ich will Resilienz bei Ausfall eines Knotens zeigen | `pnpm run test:t5` |
-| Ich will alle Benchmarks nacheinander ausfuehren | `pnpm run test:all` |
-| Ich brauche nur die Demo-Skripte fuer eine Praesentation | `pnpm run demo:all` |
+| Ziel                                                               | Empfohlener Einstieg                            |
+| ------------------------------------------------------------------ | ----------------------------------------------- |
+| Ich will schnell pruefen, ob das Setup funktioniert                | `python -m benchmark.runner --test T1 --export` |
+| Ich will den Grundvergleich zwischen PostgreSQL und MongoDB zeigen | `pnpm run test:t1`                              |
+| Ich will horizontale Skalierung mit MongoDB demonstrieren          | `pnpm run test:t3`                              |
+| Ich will Mixed Load oder Noisy Neighbor erklaeren                  | `pnpm run test:t4`                              |
+| Ich will Resilienz bei Ausfall eines Knotens zeigen                | `pnpm run test:t5`                              |
+| Ich will alle Benchmarks nacheinander ausfuehren                   | `pnpm run test:all`                             |
+| Ich brauche nur die Demo-Skripte fuer eine Praesentation           | `pnpm run demo:all`                             |
 
 ## Voraussetzungen
 
@@ -243,16 +243,16 @@ Mit `--export` werden JSON-Dateien nach `exports/` geschrieben. Typische Inhalte
 
 Wichtige Kennzahlen im Export:
 
-| Kennzahl | Bedeutung |
-|---|---|
-| `throughput_ops_per_sec` | erfolgreiche Operationen pro Sekunde |
-| `mean_latency_ms` | durchschnittliche Latenz |
-| `p50_latency_ms` | Median-Latenz |
-| `p95_latency_ms` | relevante Obergrenze fuer langsame Requests |
-| `p99_latency_ms` | Verhalten extremer Ausreisser |
-| `max_latency_ms` | schlechtester gemessener Einzelfall |
-| `successful_operations` | Anzahl erfolgreicher Operationen |
-| `failed_operations` | Anzahl fehlgeschlagener Operationen |
+| Kennzahl                 | Bedeutung                                   |
+| ------------------------ | ------------------------------------------- |
+| `throughput_ops_per_sec` | erfolgreiche Operationen pro Sekunde        |
+| `mean_latency_ms`        | durchschnittliche Latenz                    |
+| `p50_latency_ms`         | Median-Latenz                               |
+| `p95_latency_ms`         | relevante Obergrenze fuer langsame Requests |
+| `p99_latency_ms`         | Verhalten extremer Ausreisser               |
+| `max_latency_ms`         | schlechtester gemessener Einzelfall         |
+| `successful_operations`  | Anzahl erfolgreicher Operationen            |
+| `failed_operations`      | Anzahl fehlgeschlagener Operationen         |
 
 Letzte Ergebnisse ansehen:
 
@@ -324,13 +324,13 @@ Wenn ein Lauf sofort mit einem Konfigurationsfehler endet, ist fast immer die `.
 2. `pnpm run test:all`
 3. Auswertung der JSON-Dateien in `exports/`
 4. `pnpm run infra:stop`
-| T3 laufen lassen | `pnpm run test:t3` |
-| T4 laufen lassen | `pnpm run test:t4` |
-| T5 laufen lassen | `pnpm run test:t5` |
-| Alles testen | `pnpm run test:all` |
-| Demos ausfuehren | `pnpm run demo:all` |
-| letzte Exporte ansehen | `pnpm run results:latest` |
-| Exporte leeren | `pnpm run results:clean` |
+   | T3 laufen lassen | `pnpm run test:t3` |
+   | T4 laufen lassen | `pnpm run test:t4` |
+   | T5 laufen lassen | `pnpm run test:t5` |
+   | Alles testen | `pnpm run test:all` |
+   | Demos ausfuehren | `pnpm run demo:all` |
+   | letzte Exporte ansehen | `pnpm run results:latest` |
+   | Exporte leeren | `pnpm run results:clean` |
 
 ## 9. Empfohlene Arbeitsablaeufe
 
@@ -359,12 +359,12 @@ Wenn ein Lauf sofort mit einem Konfigurationsfehler endet, ist fast immer die `.
 
 ## 10. Wann welcher Test sinnvoll ist
 
-| Wenn du zeigen willst... | Nimm |
-|---|---|
-| einfache Basis-Performance | `T1` |
-| Skalierung unter Parallelitaet | `T3` |
-| Last-Isolation / Noisy Neighbor | `T4` |
-| Verhalten bei Ausfall | `T5` |
+| Wenn du zeigen willst...        | Nimm                                |
+| ------------------------------- | ----------------------------------- |
+| einfache Basis-Performance      | `T1`                                |
+| Skalierung unter Parallelitaet  | `T3`                                |
+| Last-Isolation / Noisy Neighbor | `T4`                                |
+| Verhalten bei Ausfall           | `T5`                                |
 | MongoDB-Konzepte ohne Benchmark | `demo_atlas.py`, `demo_sharding.py` |
 
 ## 11. Aufraeumen

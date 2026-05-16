@@ -41,18 +41,18 @@ Die Kernidee ist eine klare Trennung zwischen:
 
 ## Hauptbausteine
 
-| Baustein | Aufgabe | Wichtige Dateien |
-|---|---|---|
-| CLI-Runner | verarbeitet CLI-Optionen, startet Tests, zeigt Ergebnisse und exportiert JSON | `benchmark/runner.py` |
-| Konfiguration | laedt Pflichtwerte aus `.env` und validiert sie frueh | `benchmark/config.py` |
-| Adapter-Interface | definiert eine einheitliche API fuer alle DB-Operationen | `benchmark/adapters/base.py` |
-| PostgreSQL-Adapter | implementiert Schema, Seed, Inserts, Reads und Aggregationen fuer Postgres | `benchmark/adapters/postgres_adapter.py` |
-| MongoDB-Adapter | implementiert dieselben Operationen fuer MongoDB Single und Cluster | `benchmark/adapters/mongo_adapter.py` |
-| Testfaelle | beschreiben die Workloads T1, T3, T4 und T5 | `benchmark/tests/*.py` |
-| Datengenerierung | erzeugt deterministische Sensor- und Eventdaten | `benchmark/data_generator.py` |
-| Metrikberechnung | aggregiert Einzeloperationen zu Kennzahlen wie p95 und Throughput | `benchmark/metrics.py`, `benchmark/models.py` |
-| Demos | enthalten praesentationsorientierte Beispiele fuer Atlas und Sharding | `demo/demo_atlas.py`, `demo/demo_sharding.py` |
-| Infrastruktur | startet die benoetigten Datenbanktopologien per Docker Compose | `infra/compose/*.yml`, `infra/scripts/*.js` |
+| Baustein           | Aufgabe                                                                       | Wichtige Dateien                              |
+| ------------------ | ----------------------------------------------------------------------------- | --------------------------------------------- |
+| CLI-Runner         | verarbeitet CLI-Optionen, startet Tests, zeigt Ergebnisse und exportiert JSON | `benchmark/runner.py`                         |
+| Konfiguration      | laedt Pflichtwerte aus `.env` und validiert sie frueh                         | `benchmark/config.py`                         |
+| Adapter-Interface  | definiert eine einheitliche API fuer alle DB-Operationen                      | `benchmark/adapters/base.py`                  |
+| PostgreSQL-Adapter | implementiert Schema, Seed, Inserts, Reads und Aggregationen fuer Postgres    | `benchmark/adapters/postgres_adapter.py`      |
+| MongoDB-Adapter    | implementiert dieselben Operationen fuer MongoDB Single und Cluster           | `benchmark/adapters/mongo_adapter.py`         |
+| Testfaelle         | beschreiben die Workloads T1, T3, T4 und T5                                   | `benchmark/tests/*.py`                        |
+| Datengenerierung   | erzeugt deterministische Sensor- und Eventdaten                               | `benchmark/data_generator.py`                 |
+| Metrikberechnung   | aggregiert Einzeloperationen zu Kennzahlen wie p95 und Throughput             | `benchmark/metrics.py`, `benchmark/models.py` |
+| Demos              | enthalten praesentationsorientierte Beispiele fuer Atlas und Sharding         | `demo/demo_atlas.py`, `demo/demo_sharding.py` |
+| Infrastruktur      | startet die benoetigten Datenbanktopologien per Docker Compose                | `infra/compose/*.yml`, `infra/scripts/*.js`   |
 
 ## Schichtenmodell
 

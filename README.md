@@ -27,6 +27,10 @@ python -m benchmark.runner --test T1 --export
 python -m benchmark.runner --test ALL --export
 ```
 
+Der Bootstrapper konfiguriert fuer T4/T5 ein deterministisches Region-Sharding:
+`EU-WEST -> shard1`, `US-EAST -> shard2`, `APAC/US-WEST -> shard3`.
+Wenn das Cluster frueher mit gehashtem Shard-Key initialisiert wurde, vor dem Bootstrap einmal `docker compose ... down -v` fuer die Mongo-Cluster-Topologie ausfuehren.
+
 ## CLI-Optionen
 
 | Flag         | Werte                                                  | Default |
