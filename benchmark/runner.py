@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -108,6 +109,9 @@ def _conclusion(result: TestResult) -> None:
         return
     if result.test_id == "T4":
         _conclusion_t4(by_workload)
+        return
+    if result.test_id == "T5":
+        _conclusion_t5(result)
         return
 
     lines = []
@@ -246,6 +250,64 @@ def _conclusion_t4(by_workload: dict[str, dict[str, object]]) -> None:
         )
         lines.append(
             "Fuer T4 ist entscheidend, ob die Foreground-Reads unter Stoerlast stabil bleiben, nicht welche DB den Stoerer selbst schneller verarbeitet."
+        )
+
+    if lines:
+        console.print(Panel("\n".join(lines), title="Fazit", border_style="green"))
+
+
+def _conclusion_t5(result: TestResult) -> None:
+    note_pattern = re.compile(
+        r"^(?P<db>[\w-]+): vor Kill (?P<before_ok>\d+)/(?P<before_total>\d+) ok \((?P<before_pct>[\d.]+)%\), "
+        r"nach Kill (?P<after_ok>\d+)/(?P<after_total>\d+) ok \((?P<after_pct>[\d.]+)%\)\. "
+        r"Nach Kill per Region -> (?P<regions>.*)$"
+    )
+    region_pattern = re.compile(r"(?P<region>[A-Z-]+): (?P<ok>\d+)ok/(?P<err>\d+)err")
+    lines = []
+
+    for note_line in filter(None, (line.strip() for line in result.notes.splitlines())):
+        match = note_pattern.match(note_line)
+        if not match:
+            continue
+
+        db_name = match.group("db")
+        before_pct = float(match.group("before_pct"))
+        after_ok = int(match.group("after_ok"))
+        after_total = int(match.group("after_total"))
+        after_pct = float(match.group("after_pct"))
+        per_region = {
+            region_match.group("region"): {
+                "ok": int(region_match.group("ok")),
+                "err": int(region_match.group("err")),
+            }
+            for region_match in region_pattern.finditer(match.group("regions"))
+        }
+        failed_regions = sorted(region for region, stats in per_region.items() if stats["err"] > 0)
+        healthy_regions = sorted(
+            region for region, stats in per_region.items() if stats["ok"] > 0 and stats["err"] == 0
+        )
+
+        if db_name == "postgres-single":
+            lines.append(
+                f"[{db_name}] Vor dem Kill stabil ({before_pct:.1f}% Erfolg); "
+                f"nach dem Kill blieb kein Dienst verfuegbar ({after_ok}/{after_total} ok, {after_pct:.1f}%)."
+            )
+            continue
+
+        if db_name == "mongo-cluster":
+            if failed_regions and healthy_regions:
+                lines.append(
+                    f"[{db_name}] Nach dem Kill blieben {after_ok}/{after_total} Requests erfolgreich ({after_pct:.1f}%). "
+                    f"Der Ausfall blieb auf {', '.join(failed_regions)} begrenzt; verfuegbar blieben {', '.join(healthy_regions)}."
+                )
+            else:
+                lines.append(
+                    f"[{db_name}] Nach dem Kill blieben {after_ok}/{after_total} Requests erfolgreich ({after_pct:.1f}%)."
+                )
+            continue
+
+        lines.append(
+            f"[{db_name}] Vor dem Kill {before_pct:.1f}% Erfolg, nach dem Kill {after_ok}/{after_total} ok ({after_pct:.1f}%)."
         )
 
     if lines:
